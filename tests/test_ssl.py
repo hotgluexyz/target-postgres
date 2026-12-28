@@ -11,7 +11,11 @@ from target_postgres.utils import open_postgres_connection
     ({"ssl": "true", "verify_ssl": "false"}, "require"),
     ({"ssl": False}, "prefer"),
     ({"ssl": "false"}, "prefer"),
+    ({"ssl": "FALSE"}, "prefer"),
+    ({"ssl": "FaLsE", "verify_ssl": "False"}, "prefer"),
     ({"verify_ssl": True}, "verify-full"),
+    ({"verify_ssl": "TRUE"}, "verify-full"),
+    ({"ssl": "FALSE", "verify_ssl": "TrUe"}, "verify-full"),
     ({"ssl": False, "verify_ssl": "true"}, "verify-full"),
 ])
 def test_connection_ssl(settings, mode, monkeypatch):

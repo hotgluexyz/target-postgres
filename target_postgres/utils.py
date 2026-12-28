@@ -34,11 +34,13 @@ def float_to_decimal(value):
 
 def open_postgres_connection(config):
     params = {key: config[key] for key in ('host', 'dbname', 'user', 'password', 'port')}
+    verify_ssl = config.get('verify_ssl')
+    ssl_enabled = config.get('ssl')
     params['sslmode'] = 'require'
-    if config.get('verify_ssl') in (True, 'true'):
+    if verify_ssl is True or (isinstance(verify_ssl, str) and verify_ssl.lower() == 'true'):
         params['sslmode'] = 'verify-full'
         params['sslrootcert'] = os.getenv('PGSSLROOTCERT') or ssl.get_default_verify_paths().cafile
-    elif config.get('ssl') is False or config.get('ssl') == 'false':
+    elif ssl_enabled is False or (isinstance(ssl_enabled, str) and ssl_enabled.lower() == 'false'):
         params['sslmode'] = 'prefer'
 
     conn = psycopg2.connect(**params)
@@ -47,8 +49,9 @@ def open_postgres_connection(config):
         conn.info.dsn_parameters.get('sslmode'), conn.info.ssl_in_use,
     )
 
-    # Pooled connections may not support startup parameters.
-    statement_timeout = config.get('statement_timeout', 20)
+    # Set the statement timeout after the connection is established.
+    # This avoids issues with pooled connections that don't support startup parameters.
+    statement_timeout = config.get('statement_timeout', 20)  # Default to 20 minutes
     if not isinstance(statement_timeout, (int, float)):
         statement_timeout = 20
 
