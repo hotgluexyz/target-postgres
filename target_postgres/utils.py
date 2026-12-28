@@ -42,6 +42,10 @@ def open_postgres_connection(config):
         params['sslmode'] = 'prefer'
 
     conn = psycopg2.connect(**params)
+    logging.getLogger('target_postgres').info(
+        'PostgreSQL connection established: sslmode=%s, ssl_active=%s',
+        conn.info.dsn_parameters.get('sslmode'), conn.info.ssl_in_use,
+    )
 
     # Pooled connections may not support startup parameters.
     statement_timeout = config.get('statement_timeout', 20)
