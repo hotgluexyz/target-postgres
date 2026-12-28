@@ -14,6 +14,7 @@ def get_db_config():
     # --------------------------------------------------------------------------
     # Postgres instance
     config['host'] = "localhost"
+    config['ssl'] = False  # Local Docker PostgreSQL does not provide TLS.
     config['port'] = 5432
     config['user'] = "postgres"
     config['password'] = "postgres"

@@ -1,6 +1,7 @@
 import os
 import logging
 import logging.config
+import ssl
 import psycopg2
 from decimal import Decimal
 
@@ -32,29 +33,32 @@ def float_to_decimal(value):
 
 
 def open_postgres_connection(config):
-        conn_string = "host='{}' dbname='{}' user='{}' password='{}' port='{}'".format(
-            config['host'],
-            config['dbname'],
-            config['user'],
-            config['password'],
-            config['port']
-        )
+    params = {key: config[key] for key in ('host', 'dbname', 'user', 'password', 'port')}
+    verify_ssl = config.get('verify_ssl')
+    ssl_enabled = config.get('ssl')
+    params['sslmode'] = 'require'
+    if verify_ssl is True or (isinstance(verify_ssl, str) and verify_ssl.lower() == 'true'):
+        params['sslmode'] = 'verify-full'
+        params['sslrootcert'] = os.getenv('PGSSLROOTCERT') or ssl.get_default_verify_paths().cafile
+    elif ssl_enabled is False or (isinstance(ssl_enabled, str) and ssl_enabled.lower() == 'false'):
+        params['sslmode'] = 'prefer'
 
-        if 'ssl' in config and config['ssl'] in [True, 'true']:
-            conn_string += " sslmode='require'"
+    conn = psycopg2.connect(**params)
+    logging.getLogger('target_postgres').info(
+        'PostgreSQL connection established: sslmode=%s, ssl_active=%s',
+        conn.info.dsn_parameters.get('sslmode'), conn.info.ssl_in_use,
+    )
 
-        conn = psycopg2.connect(conn_string)
-        
-        # set statement timeout (after connection is established)
-        # This avoids issues with pooled connections that don't support startup parameters
-        statement_timeout = config.get('statement_timeout', 20)  # Default to 20 minutes
-        if statement_timeout is None or not isinstance(statement_timeout, (int, float)):
-            statement_timeout = 20
-        
-        with conn.cursor() as cur:
-            cur.execute(f"SET statement_timeout = {str(int(60000 * statement_timeout))}")
-        
-        return conn
+    # Set the statement timeout after the connection is established.
+    # This avoids issues with pooled connections that don't support startup parameters.
+    statement_timeout = config.get('statement_timeout', 20)  # Default to 20 minutes
+    if not isinstance(statement_timeout, (int, float)):
+        statement_timeout = 20
+
+    with conn.cursor() as cur:
+        cur.execute(f"SET statement_timeout = {int(60000 * statement_timeout)}")
+
+    return conn
 
 
 def test_postgres_connection(config):
